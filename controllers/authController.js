@@ -1,6 +1,20 @@
 const User = require("../models/User");
 const jwt = require('jsonwebtoken');
 
+// Read JWT secret from env. Fail fast in production if missing.
+function resolveJwtSecret() {
+  const fromEnv = process.env.JWT_SECRET;
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET environment variable is required in production');
+  }
+  // Dev fallback so the existing tutorial flow still runs without a .env.
+  console.warn('[auth] JWT_SECRET not set — using INSECURE_DEV_ONLY fallback');
+  return 'INSECURE_DEV_ONLY';
+}
+
+const JWT_SECRET = resolveJwtSecret();
+
 // handle errors
 const handleErrors = (err) => {
   console.log(err.message, err.code);
@@ -38,10 +52,13 @@ const handleErrors = (err) => {
 // create json web token
 const maxAge = 3 * 24 * 60 * 60;
 const createToken = (id) => {
-  return jwt.sign({ id }, 'net ninja secret', {
+  return jwt.sign({ id }, JWT_SECRET, {
     expiresIn: maxAge
   });
 };
+
+// Exported for tests; non-breaking for existing callers.
+module.exports.createToken = createToken;
 
 // controller actions
 module.exports.signup_get = (req, res) => {
